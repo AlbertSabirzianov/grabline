@@ -71,3 +71,10 @@ _cycle_log_lines() {
 }
 
 bind -x '"\e[1;5A": _cycle_log_lines'
+
+GREEN='\033[1;32m'
+NC='\033[0m'
+
+printf "${GREEN}#########################\n"
+printf "### Grabline Started! ###\n"
+printf "#########################${NC}\n"
