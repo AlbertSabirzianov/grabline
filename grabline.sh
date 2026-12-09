@@ -1,40 +1,32 @@
 # Уникальный путь в оперативной памяти
 export _MEM_LOG="${_MEM_LOG:-/dev/shm/bash_log_$$}"
 
+export -f __jetbrains_intellij_command_precmd 2>/dev/null
+
+_SELF_PATH="$(realpath "${BASH_SOURCE[0]}")" 
+_PERL_PATH="$(realpath "$(dirname "${BASH_SOURCE[0]}")/pty_logger.pl")"
+
+
 # Если мы еще не внутри псевдотерминала-перехватчика — запускаем его
 if [ -z "$BASH_LOGGED" ]; then
     export BASH_LOGGED=1
-    trap 'rm -f "$_MEM_LOG" "${_MEM_LOG}.tmp"' EXIT
     
+    trap 'rm -f "$_MEM_LOG" "${_MEM_LOG}.tmp"' EXIT HUP INT TERM
+
     # Определяем полный путь к текущему скрипту, чтобы передать его в --rcfile
     _SELF_PATH="$(realpath "${BASH_SOURCE[0]}")"
     
     # Запускаем интерактивный bash внутри PTY с встроенным перехватчиком на Perl
-    script -q -f -c "bash --rcfile '$_SELF_PATH'" >(perl -e '
-        use strict;
-        use warnings;
-        $| = 1;
-        my @buf;
-        my $log = $ARGV[0] or die;
-        while (my $line = <STDIN>) {
-            my $clean = $line;
-            $clean =~ s/\r//g;
-            $clean = substr($clean, 0, 1000);
-            $clean .= "\n" if substr($clean, -1) ne "\n";
-            push @buf, $clean;
-            shift @buf if @buf > 50;
-            if (open(my $fh, ">", "$log.tmp")) {
-                print $fh @buf;
-                close($fh);
-                rename("$log.tmp", $log);
-            }
-        }
-    ' "$_MEM_LOG")
+    script -q -f -c "bash --rcfile '$_SELF_PATH'" >(perl "$_PERL_PATH" "$_MEM_LOG")
     exit
 fi
 
+
 # Подгружаем ваш обычный .bashrc (алиасы, цвета, настройки)
 [ -f ~/.bashrc ] && source ~/.bashrc
+
+# активируем виртуальное окружение, если есть
+[ -d .venv ] && source .venv/bin/activate
 
 _LOG_CYCLE_IDX=0
 _LOG_LAST_LEN=0
@@ -70,7 +62,10 @@ _cycle_log_lines() {
     (( _LOG_CYCLE_IDX++ ))
 }
 
-bind -x '"\e[1;5A": _cycle_log_lines'
+bind -x '"\e[1;3A": _cycle_log_lines'
+bind -x '"\e\e[A": _cycle_log_lines'
+bind -x '"\e\eOA": _cycle_log_lines'
+
 
 GREEN='\033[1;32m'
 NC='\033[0m'
